@@ -29,10 +29,10 @@ terminal. The allowlist is read from your settings at the moment of the click.
 4. For an option: the agent is still blocked in the same wait (herdr-core's
    status stamp is unchanged), showing the same question and the same options,
    and the option exists. The keys are sent right after this check.
-5. For a reply: the agent has stopped (done, idle or error). Nothing is typed
-   into a question, a working agent or a shell. Questions without options are
-   answered on your computer. For an idle agent herdr-core checks the state
-   again as it types.
+5. For a reply: the agent has stopped (done, idle or error). A reply is refused
+   for a question, a working agent or a terminal back at its shell. Questions
+   without options are answered on your computer. For an idle agent
+   herdr-core checks the state again as it types.
 6. One action at a time per agent.
 
 If any check fails, the message says why and the agent is left alone.
@@ -57,10 +57,15 @@ it can't mention people or turn into links.
 - Discord, and whoever controls the allowlisted accounts, sit in the trust path.
   Use two-factor authentication on those accounts.
 - Herdr mods are trusted code, not sandboxed. Read the source before installing.
-- A reply waits, up to a minute, for someone's unfinished draft in that terminal
-  (herdr-core's rule). If a person at the computer starts the agent working in
-  that minute, the text arrives as their next message. It is never typed into a
-  question.
+- A reply waits, up to a minute, for someone's unfinished draft in that
+  terminal (herdr-core's rule, `draft_wait`). The checks above run before that
+  wait. herdr-core re-checks the state as it types only for an idle agent: it
+  can't be asked to check for "done" or "error". So if a person at the computer
+  is typing in that same terminal and quits the agent within that minute, the
+  text reaches the shell. A reply never answers a question (herdr-core refuses
+  to type into one).
+- An option's keys are sent right after its checks. A new question that
+  appears in those milliseconds could receive them.
 - The "same wait" check relies on herdr-core giving each wait a new status
   stamp, as observed with herdr-core 0.1.23. The turn, the question and the
   options are checked as well.

@@ -167,7 +167,7 @@ class Watcher {
     while (!this.stopped) {
       if (this.reload) {
         this.reload = false;
-        this.cfg = normalizeConfig(await readJson(CONFIG()));
+        await this.refreshConfig();
       }
       if (!canNotify(this.cfg)) break;
       this.remote.sync(cx);
@@ -199,8 +199,10 @@ class Watcher {
     return writePrivate(STATE(), { ...this.state, pending: this.queue });
   }
 
+  // A read that fails (the dialog is mid-save) keeps the last good settings.
   async refreshConfig() {
-    try { this.cfg = normalizeConfig(await readJson(CONFIG())); } catch {}
+    const raw = await readJson(CONFIG());
+    if (raw) this.cfg = normalizeConfig(raw);
   }
 
   async deliver(cx, e) {
@@ -212,7 +214,7 @@ class Watcher {
     const lang = this.cfg.language;
     const base = payload(e, names(e, this.host, lang), this.cfg, question);
     const send = bot
-      ? async () => { const r = await rest(this.cfg.remote, "POST", `/channels/${this.cfg.remote.channel}/messages`, this.remote.body(base, ask), lang); return { ...r, message: r.data }; }
+      ? async () => { const r = await rest(this.cfg.remote, "POST", `/channels/${this.cfg.remote.channel}/messages`, this.remote.body(base, ask && this.latest[e.address] === e.id ? ask : null), lang); return { ...r, message: r.data }; }
       : () => post(this.cfg.webhook, base, lang);
     const waits = [2000, 5000, 15000];
     for (let attempt = 0; ; attempt++) {
@@ -223,7 +225,8 @@ class Watcher {
           message_id: r.message?.id ?? null, channel_id: r.message?.channel_id ?? null,
         });
         if (this.state.sent.length > SENT_KEEP) this.state.sent.splice(0, this.state.sent.length - SENT_KEEP);
-        if (ask) this.remote.keep(ask, r.message);
+        // A change while this was retrying ends its moment: its controls (if posted) stay unknown.
+        if (ask && this.latest[e.address] === e.id) this.remote.keep(ask, r.message);
         setShared(STATUS, { ok: true, at: Date.now(), kind: e.kind, error: null });
         return;
       }
