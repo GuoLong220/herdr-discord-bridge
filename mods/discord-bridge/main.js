@@ -407,11 +407,12 @@ class Settings {
       .border_color(primary ? t.solid : t.border).bg(primary ? t.solid : t.raised)
       .text_color(primary ? t.solid_foreground : t.foreground).cursor_pointer().text_size(13)
       .hover((s) => s.opacity(0.88)).on_click(onClick).child(label);
-    const row = (title, about, control) => h_flex().w_full().min_h(48).px(16).py(10).gap(12).items_center()
-      .child(v_flex().flex_1().min_w(0).gap(3)
+    // When the control doesn't fit beside the text (narrow window, long words), it wraps under it.
+    const row = (title, about, control) => h_flex().w_full().flex_wrap().min_h(48).px(16).py(10).gap(12).items_center()
+      .child(v_flex().flex_1().min_w(160).gap(3)
         .child(div().text_size(13.5).child(title))
         .when(Boolean(about), (el) => el.child(div().text_size(12).line_height("17px").text_color(t.muted).child(about))))
-      .child(div().flex_none().child(control));
+      .child(div().flex_none().ml_auto().child(control));
     const group = (title, rows, caption) => v_flex().w_full()
       .child(div().px(2).pb(8).text_size(13).font_semibold().child(title))
       .child(v_flex().w_full().rounded(11).border_1().border_color(t.border).bg(t.surface)
@@ -419,18 +420,18 @@ class Settings {
       .when(Boolean(caption), (el) => el.child(div().px(2).pt(8).text_size(12).line_height("17px").text_color(t.muted).child(caption)));
 
     const header = h_flex().items_center().gap(12)
-      .child(v_flex().flex_1().gap(3)
+      .child(v_flex().flex_1().min_w(0).gap(3)
         .child(div().text_size(15).font_semibold().child(L("ui.title")))
         .child(div().text_size(12).text_color(t.muted).child(L("ui.subtitle"))))
       .child(toggle("dn-enabled", c.enabled, (_e, cx) => this.change(cx, (n) => { n.enabled = !c.enabled; })));
 
     const webhook = this.editing
       ? h_flex().w_full().px(16).py(12).gap(8).items_center()
-        .child(Input.new(this.input).flex_1().h(32).px(10).rounded(8).border_1()
+        .child(Input.new(this.input).flex_1().min_w(0).h(32).px(10).rounded(8).border_1()
           .border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_size(12.8))
         .when(Boolean(c.webhook), (el) => el.child(button("dn-cancel", L("ui.cancel"), (_e, cx) => { this.editing = false; this.input.set_value(""); cx.notify(); })))
         .child(button("dn-save", L("ui.save"), (_e, cx) => this.saveWebhook(cx), true))
-      : row(maskWebhook(c.webhook), null, h_flex().gap(8)
+      : row(maskWebhook(c.webhook), null, h_flex().flex_wrap().justify_end().gap(8)
         .child(button("dn-test", L("ui.test"), (_e, cx) => this.test(cx), true))
         .child(button("dn-change", L("ui.change"), (_e, cx) => { this.editing = true; this.note = null; this.input.focus(); cx.notify(); }))
         .child(button("dn-remove", L("ui.remove"), (_e, cx) => { this.editing = true; this.note = null; this.change(cx, (n) => { n.webhook = ""; }); })));
@@ -473,10 +474,11 @@ class Settings {
         return row(title, about, toggle(`dn-a-${k}-${x.address}`, on, (_e, cx) => this.change(cx,
           setMute(k, on ? [...c.mute[k], x.address] : c.mute[k].filter((a) => a !== x.address))))).pl(56).bg(t.background);
       });
-      const bulk = h_flex().w_full().px(16).py(8).pl(56).gap(8).items_center().bg(t.background)
-        .child(div().flex_1().text_size(12).text_color(t.muted).child(L("notify.which", { label: label(k) })))
-        .child(button(`dn-all-${k}`, L("ui.selectAll"), (_e, cx) => this.change(cx, setMute(k, []))))
-        .child(button(`dn-none-${k}`, L("ui.selectNone"), (_e, cx) => this.change(cx, setMute(k, live.map((x) => x.address)))));
+      const bulk = h_flex().w_full().flex_wrap().px(16).py(8).pl(56).gap(8).items_center().bg(t.background)
+        .child(div().flex_1().min_w(160).text_size(12).text_color(t.muted).child(L("notify.which", { label: label(k) })))
+        .child(h_flex().ml_auto().gap(8)
+          .child(button(`dn-all-${k}`, L("ui.selectAll"), (_e, cx) => this.change(cx, setMute(k, []))))
+          .child(button(`dn-none-${k}`, L("ui.selectNone"), (_e, cx) => this.change(cx, setMute(k, live.map((x) => x.address))))));
       return [head, bulk, ...pick];
     };
 
@@ -491,7 +493,7 @@ class Settings {
     const body = v_flex().id("dn-body").flex_1().min_h(0).overflow_y_scrollbar().px(18).pb(18).gap(18)
       .child(group(L("lang.title"), [row(L("lang.row"), L("lang.about"), this.languageChoice(t, c))]))
       .child(group(L("webhook.title"), [webhook], L("webhook.caption")))
-      .when(Boolean(this.note), (el) => el.child(div().px(2).text_size(12).text_color(this.note.ok ? t.done : t.blocked).child(this.note.text)))
+      .when(Boolean(this.note), (el) => el.child(div().w_full().px(2).text_size(12).text_color(this.note.ok ? t.done : t.blocked).child(this.note.text)))
       .child(group(L("notify.title"), [
         kindsRow,
         ...(this.expanded ? kinds.flatMap(kindRow) : []),
@@ -550,8 +552,10 @@ Settings.prototype.remoteGroup = function (t, c, { group, row, toggle, button })
       .child(field(r.token ? L("remote.tokenSet") : L("remote.token"), this.token))
       .child(field(L("remote.channel"), this.channel))
       .child(field(L("remote.users"), this.users))
-      .child(h_flex().w_full().px(16).py(8).gap(8).items_center()
-        .child(div().flex_1().text_size(12).text_color(note?.ok === false ? t.blocked : t.muted).child(note?.text ?? ""))
+      // The note has its own line, so a long message wraps instead of pushing the buttons out.
+      .when(Boolean(note?.text), (el) => el.child(div().w_full().px(16).pt(8).text_size(12).line_height("17px")
+        .text_color(note.ok === false ? t.blocked : t.muted).child(note.text)))
+      .child(h_flex().w_full().flex_wrap().justify_end().px(16).py(8).gap(8)
         .when(Boolean(botId), (el) => el.child(button("dn-invite", L("remote.invite"), () => this.invite())))
         .child(button("dn-remote-save", L("remote.saveCheck"), (_e, cx) => this.saveRemote(cx), true))),
   ], L("remote.caption"));
