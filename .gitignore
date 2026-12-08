@@ -1,0 +1,9 @@
+# Files Herdr writes into a mod folder
+mods/*/gpui-kit.d.ts
+mods/*/herdr.d.ts
+mods/*/jsconfig.json
+mods/*/*.error
+# Never commit a config or state copied from a Herdr home
+config.json
+state.json
+.DS_Store
