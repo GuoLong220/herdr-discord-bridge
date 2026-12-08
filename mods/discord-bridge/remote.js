@@ -85,7 +85,7 @@ export class Remote {
     // Identity and turn from the core itself: the checks before an action compare against these.
     const term = await live(e.address);
     const ask = {
-      key: newKey(), address: e.address, kind: e.kind, at: e.at, created_ms: term?.created_ms ?? null, turn: term?.turn ?? null,
+      key: newKey(), address: e.address, kind: e.kind, at: e.at, created_ms: term?.created_ms ?? null, turn: term?.turn ?? null, status_ms: term?.status_ms ?? null,
       options: null, cursor: 0, question: null, used: false,
     };
     if (e.kind === "blocked") {
@@ -147,7 +147,7 @@ export class Remote {
     if (!control) return callback({ type: 4, data: { content: t(this.lang, "r.unknownAction"), flags: EPHEMERAL } });
     const found = this.w.state.asks[control.key] ?? null;
     // Controls only act from the message they were sent on.
-    const ask = found && (!found.message_id || !d.message?.id || d.message.id === found.message_id) ? found : null;
+    const ask = found && found.message_id && d.message?.id === found.message_id ? found : null;
 
     if (control.action === "r") {
       if (!ask || ask.used) return callback({ type: 4, data: { content: t(this.lang, "r.inactive"), flags: EPHEMERAL } });

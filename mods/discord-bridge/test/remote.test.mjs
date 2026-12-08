@@ -46,8 +46,8 @@ test("keys move the cursor to the choice, then enter", () => {
   assert.deepEqual(keysFor(2, 0), ["up", "up", "enter"]);
 });
 
-const ask = { key: "abc123", address: "mac/t1b", kind: "blocked", created_ms: 5, turn: 3, options: ["1. Yes", "2. No"], cursor: 0, question: "Run ls?", used: false };
-const live = (o = {}) => ({ state: "live", created_ms: 5, turn: 3, status: { state: "blocked" }, ...o });
+const ask = { key: "abc123", address: "mac/t1b", kind: "blocked", created_ms: 5, turn: 3, status_ms: 900, options: ["1. Yes", "2. No"], cursor: 0, question: "Run ls?", used: false };
+const live = (o = {}) => ({ state: "live", created_ms: 5, turn: 3, status_ms: 900, status: { state: "blocked" }, ...o });
 const prompt = { options: ["1. Yes", "2. No"], cursor: 0, question: "Run ls?" };
 
 test("an option is applied only to the same agent, same turn, still asking the same thing", () => {
@@ -67,6 +67,10 @@ test("an option is applied only to the same agent, same turn, still asking the s
     // Unknown identity is never assumed to match (review finding 7).
     [{ ...ask, created_ms: null }, live(), prompt, "v.unconfirmed"],
     [{ ...ask, turn: null }, live(), prompt, "v.unconfirmed"],
+    // The same question asked again in the same turn: a new wait, so old buttons don't answer it.
+    [ask, live({ status_ms: 950 }), prompt, "v.changed"],
+    [{ ...ask, status_ms: null }, live(), prompt, "v.changed"],
+    [ask, live({ status_ms: undefined }), prompt, "v.changed"],
   ];
   for (const [a, term, p, key] of bad) {
     const v = verdict(a, term, p, { type: "option", index: 0 });
@@ -132,4 +136,13 @@ test("agent text can't become links, headings or mentions in Discord", () => {
 
 test("quoted '>' output is not taken for a menu", () => {
   assert.equal(parsePrompt("> 1. Yes\n  2. No"), null);
+});
+
+test("a reply to a free-text question needs the same wait too; a reply after done doesn't", () => {
+  const q = { ...ask, options: null, question: "Which branch?" };
+  assert.deepEqual(verdict(q, live(), null, { type: "reply" }), { ok: true });
+  assert.equal(verdict(q, live({ status_ms: 950 }), null, { type: "reply" }).error, t("en", "v.changed"));
+  assert.equal(verdict({ ...q, status_ms: null }, live(), null, { type: "reply" }).ok, false);
+  const done = { ...ask, kind: "done", options: null, question: null };
+  assert.deepEqual(verdict(done, live({ status: { state: "idle" }, status_ms: 999 }), null, { type: "reply" }), { ok: true });
 });

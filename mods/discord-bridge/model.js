@@ -312,6 +312,7 @@ export function verdict(ask, term, prompt, action, lang = "en") {
   if (action.type === "option") {
     if (!ask.options) return no("v.noOptions");
     if (s !== "blocked") return no("v.notWaiting", true, { state: KINDS[s] ? kindLabel(lang, s) : t(lang, "state.unknown") });
+    if (!sameWait(ask, term)) return no("v.changed");
     if (!prompt || prompt.options.join("\n") !== ask.options.join("\n") || (prompt.question || null) !== ask.question) {
       return no("v.changed");
     }
@@ -320,8 +321,13 @@ export function verdict(ask, term, prompt, action, lang = "en") {
   }
   if (s === "blocked" && (ask.options || prompt)) return no("v.useButtons", false);
   if (s === "blocked" && ask.kind !== "blocked") return no("v.otherQuestion", false);
+  if (ask.kind === "blocked" && !sameWait(ask, term)) return no("v.changed");
   return { ok: true };
 }
+
+// The core stamps status_ms each time an agent starts waiting, so the same value means the same
+// wait: a later question, even one worded the same, has a new stamp. Unknown counts as different.
+const sameWait = (ask, term) => typeof ask.status_ms === "number" && term.status_ms === ask.status_ms;
 
 /** custom_id of a Discord control, and back. */
 export const controlId = (action, key, index) => (index == null ? `hd:${action}:${key}` : `hd:${action}:${key}:${index}`);
