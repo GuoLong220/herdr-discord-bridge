@@ -48,7 +48,7 @@ export function normalizeConfig(raw) {
   return {
     language: Object.hasOwn(LANGUAGES, c.language) ? c.language : "en",
     enabled: c.enabled !== false,
-    webhook: typeof c.webhook === "string" ? c.webhook : "",
+    webhook: typeof c.webhook === "string" && validWebhook(c.webhook) ? c.webhook : "",
     kinds: Object.fromEntries(Object.keys(KINDS).map((k) => [k, c.kinds?.[k] !== false])),
     helpers: c.helpers !== false,
     details: c.details === true,
@@ -137,8 +137,14 @@ export function event(address, prev, kind, at, t) {
     exit_code: t?.exit_code ?? null,
     created_ms: t?.created_ms ?? null,
     turn: t?.turn ?? null,
+    status_ms: t?.status_ms ?? null,
   };
 }
+
+/** The live terminal is still in the moment the event recorded: same agent, turn, state and stamp. */
+export const sameMoment = (e, term) => Boolean(term) && term.state !== "finished"
+  && term.created_ms === e.created_ms && term.turn === e.turn && stateOf(term) === e.kind
+  && typeof e.status_ms === "number" && term.status_ms === e.status_ms;
 
 /** Whether the person asked for this event. */
 export function wanted(e, cfg) {
@@ -319,11 +325,15 @@ export function verdict(ask, term, prompt, action, lang = "en") {
     if (!Number.isInteger(action.index) || action.index < 0 || action.index >= ask.options.length) return no("v.badOption");
     return { ok: true };
   }
-  if (s === "blocked" && (ask.options || prompt)) return no("v.useButtons", false);
-  if (s === "blocked" && ask.kind !== "blocked") return no("v.otherQuestion", false);
-  if (ask.kind === "blocked" && !sameWait(ask, term)) return no("v.changed");
+  // A reply is a new message to an agent that has stopped: never typing into a question or a shell.
+  if (ask.kind === "blocked") return no("v.useComputer");
+  if (s === "blocked") return no(prompt ? "v.useButtons" : "v.otherQuestion", false);
+  if (!s) return no("v.finished");
+  if (!REPLYABLE.has(s)) return no("v.notWaiting", true, { state: KINDS[s] ? kindLabel(lang, s) : t(lang, "state.unknown") });
   return { ok: true };
 }
+
+const REPLYABLE = new Set(["done", "idle", "error"]);
 
 // The core stamps status_ms each time an agent starts waiting, so the same value means the same
 // wait: a later question, even one worded the same, has a new stamp. Unknown counts as different.
@@ -352,7 +362,7 @@ export function components(ask, lang = "en") {
       type: 2, style: style(label), label: clip(label, 80), custom_id: controlId("o", ask.key, i + j),
     })) });
   }
-  if (!ask.options) rows.push({ type: 1, components: [{ type: 2, style: 1, label: t(lang, "control.reply"), custom_id: controlId("r", ask.key) }] });
+  if (!ask.options && ask.kind !== "blocked") rows.push({ type: 1, components: [{ type: 2, style: 1, label: t(lang, "control.reply"), custom_id: controlId("r", ask.key) }] });
   return rows;
 }
 

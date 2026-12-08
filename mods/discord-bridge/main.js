@@ -150,6 +150,11 @@ class Watcher {
     const changed = JSON.stringify(next) !== JSON.stringify(this.state.agents);
     this.state.agents = next;
     if (changed) this.dirty = true;
+    // Any change ends what older notifications were about: their controls stop working at once,
+    // whether or not this change is sent.
+    for (const e of events) {
+      for (const a of Object.values(this.state.asks)) if (a.address === e.address && !a.used) a.used = true;
+    }
     this.queue.push(...events);
     if (this.queue.length > QUEUE_MAX) this.queue.splice(0, this.queue.length - QUEUE_MAX);
     if (events.length) this.dirty = true;
@@ -190,6 +195,10 @@ class Watcher {
 
   save() {
     return writePrivate(STATE(), { ...this.state, pending: this.queue });
+  }
+
+  async refreshConfig() {
+    try { this.cfg = normalizeConfig(await readJson(CONFIG())); } catch {}
   }
 
   async deliver(cx, e) {
@@ -380,7 +389,7 @@ class Settings {
     // View Channel + Send Messages + Embed Links. No message reading: the bot only gets its own buttons.
     const url = `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot&permissions=19456`;
     const os = hostWindow()?.platform;
-    const [cmd, args] = os === "windows" ? ["cmd", ["/c", "start", "", url]] : os === "linux" ? ["xdg-open", [url]] : ["open", [url]];
+    const [cmd, args] = os === "windows" ? ["rundll32", ["url.dll,FileProtocolHandler", url]] : os === "linux" ? ["xdg-open", [url]] : ["open", [url]];
     exec(cmd, args).catch(() => {});
   }
 

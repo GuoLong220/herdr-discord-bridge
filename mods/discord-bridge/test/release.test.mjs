@@ -45,3 +45,8 @@ test("every function the mod's views call by name is defined or imported", () =>
     }
   }
 });
+
+test("a hand-edited config can't send notifications anywhere but Discord", () => {
+  assert.equal(normalizeConfig({ webhook: "https://evil.example/api/webhooks/1/x" }).webhook, "");
+  assert.equal(normalizeConfig({ webhook: "https://discord.com/api/webhooks/1/x" }).webhook, "https://discord.com/api/webhooks/1/x");
+});

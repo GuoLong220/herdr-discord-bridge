@@ -14,7 +14,7 @@ This is a beta: `1.0.0-beta.1`.
 
 - Verified end to end on macOS (Apple Silicon) with real Discord (webhook and bot, used from a phone) and Claude Code agents, on this computer and on a remote machine over herdr-core.
 - Windows and Linux are not tested yet. The code uses only Herdr's APIs and `hc`, so they are expected to work, but this is unconfirmed.
-- Option buttons were tested only with Claude Code's prompts. Other agents get notifications and the **Reply…** button. Their option menus become buttons only if they draw a list with a `❯`, `›`, or `▶` cursor, and this is unverified.
+- Option buttons were tested only with Claude Code's prompts. Other agents get notifications and, when they stop, the **Reply…** button. Their option menus become buttons only if they draw a list with a `❯`, `›`, or `▶` cursor, and this is unverified.
 - The **Error** state was not triggered in testing.
 - It works only while the Herdr window is open.
 
@@ -82,14 +82,15 @@ Each notification shows the state, the agent, the project, and the machine. It a
 With remote control on:
 
 - **Needs you**: the bot reads the agent's screen and adds one button per option, such as **Yes** and **No**. Pressing one picks that option in the agent's terminal. The message is edited to show who chose what and the agent's new state.
-- **Done**, **Idle**, **Error**, and a question with no options: a **Reply…** button opens a text box. Your text goes to the agent as if you typed it.
+- **Done**, **Idle** and **Error**: a **Reply…** button opens a text box. Your text goes to the agent as if you typed it.
+- A question with no options: no buttons. Answer it on your computer.
 - **Working** and **Exited**: no buttons.
 
-Each message's buttons work once. A newer notification for the same agent retires the older one's buttons.
+Each message's buttons work once, and only while the agent is still where the message says. Any later change of that agent retires them.
 
 ## Safety
 
-Text you send from Discord is typed into the agent's terminal. An allowed user can make the agent do anything the agent can do. Before any key reaches a terminal, Discord Bridge checks the Discord user ID against your allowlist. It also checks that the terminal, the turn, and the question on screen are the ones the notification was about. If a check fails, the message says why and the agent is left alone. [SECURITY.md](SECURITY.md) lists every check, what is stored, and the limits. Read it before you turn on remote control.
+Text you send from Discord is typed into the agent's terminal. An allowed user can make the agent do anything the agent can do. Before any key reaches a terminal, Discord Bridge checks the Discord user ID against your allowlist. It also checks that the terminal and the turn are the ones the notification was about, that an option still answers the same question in the same wait, and that a reply goes only to an agent that has stopped. If a check fails, the message says why and the agent is left alone. [SECURITY.md](SECURITY.md) lists every check, what is stored, and the limits. Read it before you turn on remote control.
 
 ## What is sent to Discord
 
@@ -110,7 +111,7 @@ Replace `~/.config/herdr-app/mods/discord-bridge` with the new release's `mods/d
 
 ## Development
 
-The tests and the privacy scan need Node.js 20 or later.
+The tests and the privacy scan need Node.js 22 or later.
 
 ```sh
 (cd mods/discord-bridge && node --test)

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   plain, parsePrompt, keysFor, verdict, components, readControl, controlId, replyModal, modalText,
-  normalizeConfig, remoteReady,
+  normalizeConfig, remoteReady, sameMoment,
 } from "../model.js";
 import { t } from "../strings.js";
 
@@ -90,8 +90,8 @@ test("a reply goes to an agent that finished this turn, not to one asking with b
   const v = verdict(done, live(), prompt, { type: "reply" });
   assert.equal(v.ok, false);
   assert.equal(v.final, false);
-  // A free-text question (blocked, nothing to click) takes a reply.
-  assert.equal(verdict({ ...ask, options: null }, live(), null, { type: "reply" }).ok, true);
+  // A free-text question (blocked, nothing to click) is answered on the computer.
+  assert.equal(verdict({ ...ask, options: null }, live(), null, { type: "reply" }).ok, false);
 });
 
 test("controls: one button per option (colored), or a reply button; ids round-trip", () => {
@@ -101,7 +101,7 @@ test("controls: one button per option (colored), or a reply button; ids round-tr
   assert.equal(yes.style, 3);
   assert.equal(no.style, 4);
   assert.deepEqual(readControl(no.custom_id), { action: "o", key: "abc123", index: 2 });
-  const [reply] = components({ ...ask, options: null })[0].components;
+  const [reply] = components({ ...ask, kind: "done", options: null })[0].components;
   assert.deepEqual(readControl(reply.custom_id), { action: "r", key: "abc123", index: null });
   assert.equal(readControl("hd:x:abc123"), null);
   assert.equal(readControl("hd:o:../../x:1"), null);
@@ -138,11 +138,33 @@ test("quoted '>' output is not taken for a menu", () => {
   assert.equal(parsePrompt("> 1. Yes\n  2. No"), null);
 });
 
-test("a reply to a free-text question needs the same wait too; a reply after done doesn't", () => {
-  const q = { ...ask, options: null, question: "Which branch?" };
-  assert.deepEqual(verdict(q, live(), null, { type: "reply" }), { ok: true });
-  assert.equal(verdict(q, live({ status_ms: 950 }), null, { type: "reply" }).error, t("en", "v.changed"));
-  assert.equal(verdict({ ...q, status_ms: null }, live(), null, { type: "reply" }).ok, false);
+test("a reply goes only to an agent that has stopped: never into a question, a busy agent or a shell", () => {
   const done = { ...ask, kind: "done", options: null, question: null };
-  assert.deepEqual(verdict(done, live({ status: { state: "idle" }, status_ms: 999 }), null, { type: "reply" }), { ok: true });
+  const r = (a, term, p = null) => verdict(a, term, p, { type: "reply" });
+  assert.deepEqual(r(done, live({ status: { state: "done" } })), { ok: true });
+  assert.deepEqual(r(done, live({ status: { state: "idle" }, status_ms: 999 })), { ok: true }); // someone looked
+  // Review B1: each of these used to pass.
+  assert.equal(r(done, live({ status: null })).error, t("en", "v.finished")); // quit to the shell
+  assert.equal(r(done, live({ status: { state: "working" } })).ok, false);
+  const q = { ...ask, options: null, question: "Which branch?" };
+  assert.equal(r(q, live()).error, t("en", "v.useComputer")); // free-text question: on the computer
+  assert.equal(r(q, live({ status: { state: "working" } })).ok, false);
+  assert.equal(r(q, live({ status: { state: "idle" } })).ok, false);
+  assert.equal(r(done, live({ turn: 4, status: { state: "done" } })).error, t("en", "v.stale"));
+});
+
+test("controls only for the moment the event recorded (review B2)", () => {
+  const e = { kind: "blocked", created_ms: 5, turn: 3, status_ms: 900 };
+  assert.ok(sameMoment(e, live()));
+  assert.ok(!sameMoment(e, live({ status_ms: 950 }))); // a later question
+  assert.ok(!sameMoment(e, live({ status: { state: "working" } })));
+  assert.ok(!sameMoment(e, live({ turn: 4 })));
+  assert.ok(!sameMoment(e, live({ state: "finished" })));
+  assert.ok(!sameMoment({ ...e, status_ms: null }, live()));
+  assert.ok(!sameMoment(e, null));
+});
+
+test("a question without options gets no reply button", () => {
+  assert.deepEqual(components({ key: "abc123", kind: "blocked", options: null }), []);
+  assert.equal(components({ key: "abc123", kind: "done", options: null }).length, 1);
 });

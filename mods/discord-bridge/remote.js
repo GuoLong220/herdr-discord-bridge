@@ -4,7 +4,7 @@
 import { hc, exec } from "herdr";
 import { rest, sleep, Gateway } from "./discord.js";
 import {
-  KINDS, kindLabel, ANSWERABLE, parsePrompt, keysFor, verdict, components, readControl, replyModal, modalText, stateOf, remoteReady, plain, redact
+  KINDS, kindLabel, ANSWERABLE, parsePrompt, keysFor, verdict, components, readControl, replyModal, modalText, stateOf, remoteReady, plain, redact, sameMoment, CATCH_UP_MS
 } from "./model.js";
 import { t } from "./strings.js";
 
@@ -66,7 +66,7 @@ export class Remote {
     this.token = want;
     if (!want) return;
     this.gateway = new Gateway(cfg.remote, {
-      onInteraction: (cx, d) => this.interact(cx, d).catch((err) => this.audit(d, null, { ok: false, text: t(this.lang, "r.internal", { error: err?.message ?? err }) })),
+      onInteraction: (cx, d) => this.interact(cx, d).catch((err) => this.audit(d, null, { ok: false, text: t(this.lang, "r.internal", { error: redact(err?.message ?? err) }) })),
       onState: this.onState,
       lang: () => this.lang,
     });
@@ -83,15 +83,19 @@ export class Remote {
   async ask(cx, e) {
     if (!ANSWERABLE.has(e.kind) || !remoteReady(this.w.cfg)) return null;
     // Identity and turn from the core itself: the checks before an action compare against these.
-    const term = await live(e.address);
+    // Controls belong to the moment of the change. If the agent has moved on since (a queued or
+    // retried event), or it's too old, the notification goes without them.
+    if (Date.now() - e.at > CATCH_UP_MS || !sameMoment(e, await live(e.address))) return null;
     const ask = {
-      key: newKey(), address: e.address, kind: e.kind, at: e.at, created_ms: term?.created_ms ?? null, turn: term?.turn ?? null, status_ms: term?.status_ms ?? null,
+      key: newKey(), address: e.address, kind: e.kind, at: e.at, created_ms: e.created_ms, turn: e.turn, status_ms: e.status_ms,
       options: null, cursor: 0, question: null, used: false,
     };
     if (e.kind === "blocked") {
       await sleep(cx, 800); // let the dialog finish drawing
       const p = parsePrompt(await screen(e.address));
-      if (p) Object.assign(ask, { options: p.options, cursor: p.cursor, question: p.question || null });
+      // A question without options would need typing into it: no controls, answer on the computer.
+      if (!p || !sameMoment(e, await live(e.address))) return null;
+      Object.assign(ask, { options: p.options, cursor: p.cursor, question: p.question || null });
     }
     return ask;
   }
@@ -131,6 +135,7 @@ export class Remote {
   }
 
   async interact(cx, d) {
+    await this.w.refreshConfig(); // the allowlist and the on/off switch as they are now
     const remote = this.w.cfg.remote;
     const callback = async (body) => {
       const r = await rest(remote, "POST", `/interactions/${d.id}/${d.token}/callback`, body, this.lang);
@@ -146,6 +151,8 @@ export class Remote {
     const control = readControl(d.data?.custom_id);
     if (!control) return callback({ type: 4, data: { content: t(this.lang, "r.unknownAction"), flags: EPHEMERAL } });
     const found = this.w.state.asks[control.key] ?? null;
+    // Not one of ours (another Herdr on the same bot, or forgotten): leave it for its owner.
+    if (!found) return;
     // Controls only act from the message they were sent on.
     const ask = found && found.message_id && d.message?.id === found.message_id ? found : null;
 
@@ -217,12 +224,12 @@ export class Remote {
     if (ask) this.busy.add(ask.address);
     try {
       const term = ask ? await live(ask.address) : null;
-      const blocked = stateOf(term) === "blocked";
-      const prompt = blocked ? parsePrompt(await screen(ask.address)) : null;
+      const prompt = stateOf(term) === "blocked" ? parsePrompt(await screen(ask.address)) : null;
       const v = verdict(ask, term, prompt, { type: "reply" }, this.lang);
       if (!v.ok) return { ok: false, text: v.error };
-      // Answering a free-text question means typing while it is blocked: say so to hc.
-      const args = ["send", "--json", ...(blocked ? ["--force"] : []), "--", ask.address, text];
+      // hc refuses to type into a blocked program. For an idle agent the core also re-checks the
+      // state as it types (done can't be expressed to --if; the check above covers it).
+      const args = ["send", "--json", ...(stateOf(term) === "idle" ? ["--if", "idle"] : []), "--", ask.address, text];
       const r = await hcLong(args, 150000);
       let out = null;
       try { out = JSON.parse(r?.stdout ?? ""); } catch {}

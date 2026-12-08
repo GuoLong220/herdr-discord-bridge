@@ -47,6 +47,7 @@ const en = {
   "v.badOption": "No such option.",
   "v.useButtons": "The agent is waiting for a choice. Use the buttons on the notification.",
   "v.otherQuestion": "The agent is waiting for an answer to a different question.",
+  "v.useComputer": "Answer this question on your computer.",
 
   "control.reply": "Reply…",
   "modal.title": "Reply to {agent}",
@@ -199,6 +200,7 @@ const zhTW = {
   "v.badOption": "沒有這個選項。",
   "v.useButtons": "Agent 正在等你選擇，請用通知上的按鈕回答。",
   "v.otherQuestion": "Agent 正在等你回答別的問題。",
+  "v.useComputer": "這個問題請回到電腦上回答。",
 
   "control.reply": "回覆…",
   "modal.title": "回覆 {agent}",

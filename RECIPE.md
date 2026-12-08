@@ -27,13 +27,13 @@ A Discord message has a first line like `🟠 **Needs you** · Claude Code · my
 - The inline fields are **Project**, **Machine**, **Tab** (when known), **Terminal** (the address in code font), and **Exit code** (Exited only).
 - The footer is `herdr · <address> · <event id>`.
 
-From the bot, a message also has buttons. On a question, there is one button per option, up to 20, in rows of 5. Options that start with no, deny, reject, cancel, or exit are red. Options that start with yes, allow, approve, continue, or proceed are green. Others are grey. Otherwise there is one blue **Reply…** button.
+From the bot, a message also has buttons. On a question, there is one button per option, up to 20, in rows of 5. Options that start with no, deny, reject, cancel, or exit are red. Options that start with yes, allow, approve, continue, or proceed are green. Others are grey. On Done, Idle and Error there is one blue **Reply…** button instead.
 
 ## How it behaves
 
 Every state, and what it sends:
 
-- **Needs you** (`blocked`): waiting for an answer or approval. With the bot, 800 ms after the change it reads the agent's screen and turns a cursor list into option buttons. With no list, it gets **Reply…**.
+- **Needs you** (`blocked`): waiting for an answer or approval. With the bot, 800 ms after the change it reads the agent's screen and turns a cursor list into option buttons. With no list, or if the agent has moved on since the change, it gets no buttons.
 - **Error**: the agent reported an error. Gets **Reply…**.
 - **Done**: finished a round of work. Gets **Reply…**.
 - **Working**: started working. No buttons.
@@ -61,10 +61,10 @@ Dialog actions:
 Clicks from Discord:
 
 - A user not on the allowlist gets a private "You aren't allowed to control these agents." reply.
-- **Option button**: the bot acknowledges at once. It then checks the notification's record, that it is unused, that the terminal still exists with the same `created_ms` and `turn`, that the agent is still blocked, and that the screen still shows the same question and options. It sends arrow keys and Enter, waits 1.5 seconds, and reads the state again. The message is edited to add `✅ @user Chose “<label>”. The agent continued (now: <state>).` and its buttons are removed. A failed check edits the message with ⚠️ and the reason, or replies privately if the buttons can still work.
-- **Reply…**: opens a box titled "Reply to <address> · <terminal title>" (45 characters at most) with a field "Message for the agent" (1 to 2000 characters). After the same identity checks, the text goes to the terminal, and the reply shows `✅ Sent to <agent>:` with the text quoted. A blocked agent with options says "The agent is waiting for a choice. Use the buttons on the notification."
+- **Option button**: the bot acknowledges at once. It then checks the notification's record, that it is unused, that the terminal still exists with the same `created_ms` and `turn`, that the agent is still blocked with the same `status_ms`, and that the screen still shows the same question and options. It sends arrow keys and Enter, waits 1.5 seconds, and reads the state again. The message is edited to add `✅ @user Chose “<label>”. The agent continued (now: <state>).` and its buttons are removed. A failed check edits the message with ⚠️ and the reason, or replies privately if the buttons can still work.
+- **Reply…**: opens a box titled "Reply to <address> · <terminal title>" (45 characters at most) with a field "Message for the agent" (1 to 2000 characters). After the same identity checks, and only if the agent is done, idle or error (`--if idle` for idle), the text goes to the terminal, and the reply shows `✅ Sent to <agent>:` with the text quoted. A blocked agent with options says "The agent is waiting for a choice. Use the buttons on the notification."
 - One action runs at a time per agent. A second one gets "Still handling the previous action for this agent."
-- A newer notification for an agent retires the older one's buttons.
+- Controls are attached only if the agent is still in the event's moment (`created_ms`, `turn`, state, `status_ms`). Any later event for that agent retires them. Clicks on messages this Herdr didn't send get no response.
 - Every action is logged in `state.json` under `actions`: the last 100, with time, user ID, control, agent, and result.
 
 ## Built from
@@ -79,7 +79,7 @@ Clicks from Discord:
 - **`strings.js`**: every visible string in `en` and `zh-TW`, with `t(lang, key, vars)`.
 - **`herdr` functions**: `props`, `theme`, `terminals`, `spaces`, `machines`, `openOverlay`, `closeOverlay`, `shared`, `setShared`, `exec`, `hc`, `appHome`, `checking`, and `window`.
 - **Shared keys**: `discord-bridge.rev` (the config changed), `discord-bridge.status` (the last delivery), and `discord-bridge.remote` (the Gateway state).
-- **Programs**: `hc get <address> --json` (identity, turn, and state), `hc read <address> --lines 0` (the screen), `hc keys --json -- <address> down… enter` (60 s timeout), `hc send --json [--force] -- <address> <text>` (150 s timeout, success only when `started` is true), `hostname`, `chmod 700`, and `open`, `xdg-open`, or `cmd /c start` for the invite link.
+- **Programs**: `hc get <address> --json` (identity, turn, and state), `hc read <address> --lines 0` (the screen), `hc keys --json -- <address> down… enter` (60 s timeout), `hc send --json [--if idle] -- <address> <text>` (150 s timeout, success only when `started` is true), `hostname`, `chmod 700`, and `open`, `xdg-open`, or `rundll32 url.dll,FileProtocolHandler` for the invite link.
 - **Files**: `~/.config/herdr-app/data/discord-bridge/config.json` (webhook, token, channel, users, filters, language) and `state.json` (last state per agent, sent ids, pending events, open questions, the action log), through `fs/promises`.
 - **Tests**: `mods/discord-bridge/test/*.test.mjs` with screen fixtures in `test/fixtures/`. `scripts/scan.mjs` fails on tokens, webhooks, emails, home paths, or real Discord IDs in the tree or history.
 - **Art**: none. It uses state emojis only.
@@ -111,6 +111,6 @@ Clicks from Discord:
 - After **Save and check**, **Invite bot**, and **Save and check** again, the note names the bot and the channel. Turning on **Control agents from Discord** shows "Connected: <bot>."
 - A Claude Code permission prompt posts Needs you with its options as buttons. Pressing one picks it in the terminal and edits the message with the choice and the new state.
 - **Reply…** on a Done message opens the box, and the text appears in the agent's terminal.
-- After a newer notification for the same agent, an option button on the older one says "This question was already answered." A user not on the allowlist gets the private denial.
+- After any later change of the agent, an option button on an older message says "This question was already answered." A user not on the allowlist gets the private denial.
 - Switching **Language** to 繁體中文 changes the dialog and the next message.
 - Closing a terminal posts Exited.
