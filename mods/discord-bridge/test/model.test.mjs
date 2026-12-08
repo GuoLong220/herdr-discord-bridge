@@ -1,4 +1,4 @@
-// node --test test/
+// cd mods/discord-bridge && node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { diff, payload, wanted, outcome, validWebhook, maskWebhook, normalizeConfig, CATCH_UP_MS, EXIT_GRACE_MS } from "../model.js";

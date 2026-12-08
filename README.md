@@ -113,7 +113,7 @@ Replace `~/.config/herdr-app/mods/discord-bridge` with the new release's `mods/d
 The tests and the privacy scan need Node.js 20 or later.
 
 ```sh
-node --test mods/discord-bridge/test/
+(cd mods/discord-bridge && node --test)
 node scripts/scan.mjs
 ```
 

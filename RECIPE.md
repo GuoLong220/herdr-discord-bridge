@@ -103,7 +103,7 @@ Clicks from Discord:
 
 ## Done when
 
-- `herdr-app check ~/.config/herdr-app/mods/discord-bridge` passes, `node --test mods/discord-bridge/test/` passes, and `node scripts/scan.mjs` prints `scan: clean`.
+- `herdr-app check ~/.config/herdr-app/mods/discord-bridge` passes, `cd mods/discord-bridge && node --test` passes, and `node scripts/scan.mjs` prints `scan: clean`.
 - **Discord Bridge** in the command palette opens the dialog. The footer says "Paste a webhook URL to start."
 - An invalid URL shows the webhook error. A valid one saves, and **Send test** puts "Herdr test message" in the channel.
 - Starting an agent posts Working, and its finishing posts Done, in the right colors. Looking at the agent does not post Idle.

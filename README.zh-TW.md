@@ -113,7 +113,7 @@ Webhook 網址和 Bot token 只存在你的電腦，位置是 `~/.config/herdr-a
 測試和隱私掃描需要 Node.js 20 以上。
 
 ```sh
-node --test mods/discord-bridge/test/
+(cd mods/discord-bridge && node --test)
 node scripts/scan.mjs
 ```
 

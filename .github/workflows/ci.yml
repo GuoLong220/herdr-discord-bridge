@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: node --test mods/discord-bridge/test/
+      - run: node --test
+        working-directory: mods/discord-bridge
       - run: node scripts/scan.mjs
         if: matrix.os == 'ubuntu-latest'
