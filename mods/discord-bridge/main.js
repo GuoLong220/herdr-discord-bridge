@@ -103,6 +103,7 @@ class Watcher {
     if (!checking()) setShared(REMOTE, { state: "off", at: Date.now() }); // until sync() says otherwise
     this.rev = undefined;
     this.cfg = null;
+    this.latest = {}; // each agent's latest change seen this session: only it can get controls
     this.host = null; // this computer's hostname, once known
     this.stopped = false;
     cx.spawn(async (cx) => {
@@ -154,6 +155,7 @@ class Watcher {
     // whether or not this change is sent.
     for (const e of events) {
       for (const a of Object.values(this.state.asks)) if (a.address === e.address && !a.used) a.used = true;
+      this.latest[e.address] = e.id;
     }
     this.queue.push(...events);
     if (this.queue.length > QUEUE_MAX) this.queue.splice(0, this.queue.length - QUEUE_MAX);

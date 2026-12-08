@@ -83,18 +83,23 @@ export class Remote {
   async ask(cx, e) {
     if (!ANSWERABLE.has(e.kind) || !remoteReady(this.w.cfg)) return null;
     // Identity and turn from the core itself: the checks before an action compare against these.
-    // Controls belong to the moment of the change. If the agent has moved on since (a queued or
-    // retried event), or it's too old, the notification goes without them.
-    if (Date.now() - e.at > CATCH_UP_MS || !sameMoment(e, await live(e.address))) return null;
+    // Controls belong to the moment of the change: this must still be the agent's latest change
+    // (Herdr's data has no status stamp, so the watcher's own record decides), and the core must
+    // agree. Otherwise, or if it's old or restored after a reload, it goes without them.
+    if (Date.now() - e.at > CATCH_UP_MS || this.w.latest[e.address] !== e.id) return null;
+    const first = await live(e.address);
+    if (!sameMoment(e, first)) return null;
     const ask = {
-      key: newKey(), address: e.address, kind: e.kind, at: e.at, created_ms: e.created_ms, turn: e.turn, status_ms: e.status_ms,
+      key: newKey(), address: e.address, kind: e.kind, at: e.at, created_ms: first.created_ms, turn: first.turn, status_ms: first.status_ms,
       options: null, cursor: 0, question: null, used: false,
     };
     if (e.kind === "blocked") {
       await sleep(cx, 800); // let the dialog finish drawing
       const p = parsePrompt(await screen(e.address));
+      const again = await live(e.address);
       // A question without options would need typing into it: no controls, answer on the computer.
-      if (!p || !sameMoment(e, await live(e.address))) return null;
+      // The screen must have been read inside the same wait.
+      if (!p || !sameMoment(e, again) || again.status_ms !== first.status_ms || this.w.latest[e.address] !== e.id) return null;
       Object.assign(ask, { options: p.options, cursor: p.cursor, question: p.question || null });
     }
     return ask;

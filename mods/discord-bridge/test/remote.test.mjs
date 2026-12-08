@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   plain, parsePrompt, keysFor, verdict, components, readControl, controlId, replyModal, modalText,
-  normalizeConfig, remoteReady, sameMoment,
+  normalizeConfig, remoteReady, sameMoment, diff,
 } from "../model.js";
 import { t } from "../strings.js";
 
@@ -154,14 +154,22 @@ test("a reply goes only to an agent that has stopped: never into a question, a b
 });
 
 test("controls only for the moment the event recorded (review B2)", () => {
-  const e = { kind: "blocked", created_ms: 5, turn: 3, status_ms: 900 };
+  const e = { kind: "blocked", created_ms: 5, turn: 3 };
   assert.ok(sameMoment(e, live()));
-  assert.ok(!sameMoment(e, live({ status_ms: 950 }))); // a later question
   assert.ok(!sameMoment(e, live({ status: { state: "working" } })));
   assert.ok(!sameMoment(e, live({ turn: 4 })));
+  assert.ok(!sameMoment(e, live({ created_ms: 6 })));
   assert.ok(!sameMoment(e, live({ state: "finished" })));
-  assert.ok(!sameMoment({ ...e, status_ms: null }, live()));
+  assert.ok(!sameMoment(e, live({ status_ms: null }))); // no stamp to hold the click to
   assert.ok(!sameMoment(e, null));
+});
+
+test("an event built from Herdr's data (no status_ms there) matches the core's live view", () => {
+  // Herdr's terminals() carries status_ms: null; only hc get has it. Found in the real-Discord run.
+  const herdr = { address: "t9", state: "live", status: "blocked", status_ms: null, created_ms: 5, turn: 3,
+    report: { app: "claude-code", state: "blocked" }, labels: {} };
+  const [e] = diff({ t9: { s: "working", at: 0 } }, [herdr], { now: 10, first: false, reachable: () => true }).events;
+  assert.ok(sameMoment(e, live({ status_ms: 900 })));
 });
 
 test("a question without options gets no reply button", () => {

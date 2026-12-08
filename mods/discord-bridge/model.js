@@ -137,14 +137,13 @@ export function event(address, prev, kind, at, t) {
     exit_code: t?.exit_code ?? null,
     created_ms: t?.created_ms ?? null,
     turn: t?.turn ?? null,
-    status_ms: t?.status_ms ?? null,
   };
 }
 
-/** The live terminal is still in the moment the event recorded: same agent, turn, state and stamp. */
+/** The core still shows the event's moment: same agent, turn and state, and a status stamp to hold. */
 export const sameMoment = (e, term) => Boolean(term) && term.state !== "finished"
   && term.created_ms === e.created_ms && term.turn === e.turn && stateOf(term) === e.kind
-  && typeof e.status_ms === "number" && term.status_ms === e.status_ms;
+  && typeof term.status_ms === "number";
 
 /** Whether the person asked for this event. */
 export function wanted(e, cfg) {
